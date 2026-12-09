@@ -43,17 +43,7 @@ impl LayoutInspector {
     ) {
         let id_str = id.map(|i| format!("{:?}", i));
 
-        let entry = LayoutEntry::new(
-            self.depth,
-            kind,
-            id_str,
-            bounds.x,
-            bounds.y,
-            bounds.width,
-            bounds.height,
-            extra,
-            self.viewport,
-        );
+        let entry = LayoutEntry::new(self.depth, kind, id_str, bounds, extra, self.viewport);
 
         self.entries.push(entry);
     }

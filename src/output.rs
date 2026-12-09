@@ -5,6 +5,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use iced_core::Rectangle;
+
 use crate::Viewport;
 
 /// The type of widget detected during inspection.
@@ -142,13 +144,16 @@ impl LayoutEntry {
         depth: usize,
         kind: WidgetKind,
         id: Option<String>,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
+        bounds: Rectangle,
         extra: Option<String>,
         viewport: Viewport,
     ) -> Self {
+        let Rectangle {
+            x,
+            y,
+            width,
+            height,
+        } = bounds;
         let mut warnings = Vec::new();
 
         // Detect layout issues
@@ -380,7 +385,7 @@ impl fmt::Display for LayoutDump {
 
 #[cfg(test)]
 mod tests {
-    use super::{DumpColor, LayoutDump, LayoutEntry, LayoutWarning, WidgetKind};
+    use super::{DumpColor, LayoutDump, LayoutEntry, LayoutWarning, Rectangle, WidgetKind};
     use crate::Viewport;
     use std::fs;
 
@@ -390,7 +395,14 @@ mod tests {
 
     fn entry(depth: usize, kind: WidgetKind, bounds: (f32, f32, f32, f32)) -> LayoutEntry {
         let (x, y, width, height) = bounds;
-        LayoutEntry::new(depth, kind, None, x, y, width, height, None, viewport())
+        LayoutEntry::new(
+            depth,
+            kind,
+            None,
+            Rectangle::new((x, y).into(), (width, height).into()),
+            None,
+            viewport(),
+        )
     }
 
     #[test]
@@ -460,8 +472,8 @@ mod tests {
         let text_color = DumpColor::new(0.0, 1.0, 0.0, 1.0);
 
         let entry = entry(0, WidgetKind::Text, (0.0, 0.0, 10.0, 10.0))
-            .with_background(background.clone())
-            .with_text_color(text_color.clone());
+            .with_background(background)
+            .with_text_color(text_color);
 
         assert_eq!(
             entry.background.as_ref().map(DumpColor::to_hex),
@@ -481,10 +493,7 @@ mod tests {
             0,
             WidgetKind::Container,
             Some("root".to_string()),
-            0.0,
-            0.0,
-            100.0,
-            80.0,
+            Rectangle::new((0.0, 0.0).into(), (100.0, 80.0).into()),
             None,
             viewport(),
         ));
@@ -492,10 +501,7 @@ mod tests {
             1,
             WidgetKind::Text,
             None,
-            10.0,
-            10.0,
-            20.0,
-            10.0,
+            Rectangle::new((10.0, 10.0).into(), (20.0, 10.0).into()),
             Some("abcdefghijklmnopqrstuvwxyz1234567890".to_string()),
             viewport(),
         ));
@@ -503,10 +509,7 @@ mod tests {
             1,
             WidgetKind::Container,
             Some("broken".to_string()),
-            10.0,
-            20.0,
-            20.0,
-            0.0,
+            Rectangle::new((10.0, 20.0).into(), (20.0, 0.0).into()),
             None,
             viewport(),
         ));

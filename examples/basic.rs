@@ -187,10 +187,7 @@ fn push_demo_entry(
         depth,
         kind,
         id.map(str::to_string),
-        x,
-        y,
-        width,
-        height,
+        iced::Rectangle::new((x, y).into(), (width, height).into()),
         extra.map(str::to_string),
         viewport,
     ));
