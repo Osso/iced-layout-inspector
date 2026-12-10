@@ -148,36 +148,13 @@ impl LayoutEntry {
         extra: Option<String>,
         viewport: Viewport,
     ) -> Self {
+        let warnings = detect_layout_warnings(bounds, viewport);
         let Rectangle {
             x,
             y,
             width,
             height,
         } = bounds;
-        let mut warnings = Vec::new();
-
-        // Detect layout issues
-        if width == 0.0 && height == 0.0 {
-            warnings.push(LayoutWarning::Invisible);
-        } else {
-            if width == 0.0 {
-                warnings.push(LayoutWarning::ZeroWidth);
-            }
-            if height == 0.0 {
-                warnings.push(LayoutWarning::ZeroHeight);
-            }
-        }
-
-        if width > 0.0 && width < 1.0 || height > 0.0 && height < 1.0 {
-            warnings.push(LayoutWarning::TooSmall);
-        }
-
-        if x < 0.0 || y < 0.0 {
-            warnings.push(LayoutWarning::Offscreen);
-        } else if x + width > viewport.width || y + height > viewport.height {
-            warnings.push(LayoutWarning::PartiallyOffscreen);
-        }
-
         Self {
             depth,
             kind,
@@ -209,6 +186,41 @@ impl LayoutEntry {
         self.text_color = Some(color);
         self
     }
+}
+
+/// Detect size and position problems for a widget's bounds within the viewport.
+fn detect_layout_warnings(bounds: Rectangle, viewport: Viewport) -> Vec<LayoutWarning> {
+    zero_size_warnings(bounds.width, bounds.height)
+        .into_iter()
+        .chain(too_small_warning(bounds.width, bounds.height))
+        .chain(position_warning(bounds, viewport))
+        .collect()
+}
+
+/// `Invisible` when both dimensions are zero, otherwise one warning per zero dimension.
+fn zero_size_warnings(width: f32, height: f32) -> Vec<LayoutWarning> {
+    if width == 0.0 && height == 0.0 {
+        return vec![LayoutWarning::Invisible];
+    }
+    let zero_width = (width == 0.0).then_some(LayoutWarning::ZeroWidth);
+    let zero_height = (height == 0.0).then_some(LayoutWarning::ZeroHeight);
+    zero_width.into_iter().chain(zero_height).collect()
+}
+
+/// `TooSmall` when either dimension is positive but below one pixel.
+fn too_small_warning(width: f32, height: f32) -> Option<LayoutWarning> {
+    let is_subpixel = |size: f32| size > 0.0 && size < 1.0;
+    (is_subpixel(width) || is_subpixel(height)).then_some(LayoutWarning::TooSmall)
+}
+
+/// `Offscreen` for a negative origin, `PartiallyOffscreen` when the far edge exceeds the viewport.
+fn position_warning(bounds: Rectangle, viewport: Viewport) -> Option<LayoutWarning> {
+    if bounds.x < 0.0 || bounds.y < 0.0 {
+        return Some(LayoutWarning::Offscreen);
+    }
+    let overflows_right = bounds.x + bounds.width > viewport.width;
+    let overflows_bottom = bounds.y + bounds.height > viewport.height;
+    (overflows_right || overflows_bottom).then_some(LayoutWarning::PartiallyOffscreen)
 }
 
 /// The complete layout dump result.
